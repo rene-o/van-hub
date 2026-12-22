@@ -1,0 +1,7 @@
+build/
+*.elf
+*.bin
+__pycache__/
+*.log
+secrets/
+PASSWORDS*
