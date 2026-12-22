@@ -5,8 +5,8 @@ change anything on your devices.
 
 | Device | How | Status |
 |---|---|---|
-| Victron with Bluetooth (SmartSolar, SmartShunt/BMV, Orion, Blue Smart charger, MultiPlus with dongle, Battery Protect…) | listens to "Instant readout" | decoders tested with published samples; not yet with your devices |
-| Xiaomi thermometers (LYWSD03MMC, original or custom firmware) | listens | decoders tested with published samples; not yet with your sensors |
+| Victron with Bluetooth (SmartSolar, SmartShunt/BMV, Orion, Blue Smart charger, MultiPlus with dongle, Battery Protect…) | listens to "Instant readout" | SmartShunt tested live; the others with published samples |
+| Xiaomi thermometers (LYWSD03MMC, original or custom firmware) | listens | tested live with the original firmware |
 | Renogy controller, DC-DC charger, battery, inverter (BT-1/BT-2 or built-in Bluetooth) | connects for a few seconds each minute | written from public documentation, **not tested on a real device** |
 | Renogy smart shunt | connects | experimental |
 | OBD adapter, Webasto heater and boiler | | planned, see `docs/roadmap.md` |
