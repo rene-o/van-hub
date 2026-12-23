@@ -3,6 +3,8 @@
 ## 1. OBD (engine data)
 - **Buy a Bluetooth Low Energy adapter.** This board has no classic Bluetooth, so "Bluetooth 3.0" or "Android only" adapters
   cannot work. Avoid Wi-Fi adapters: the board has one Wi-Fi radio and would have to leave the van's network to read the engine.
+- **Adapter on hand: AMiO 04732** (ELM327 type). Its manual says Bluetooth 4.0 LE; it shows up as `OBDBLE` (iPhone) or `OBD2`
+  (Android, pairing PIN 1234). Not tested yet, neither on the van nor with the hub.
 - First check the Sprinter's year and socket: up to 2006 (T1N) may use other protocols or a round 14-pin socket.
 - Starting point: the ELM327 code of [sprinter-health](https://github.com/PolishRandom/sprinter-health)
   (`firmware/obd_logger/obd.h`, MIT): keep `elmAllowed()`, the voltage-based probing (does not keep a parked car awake) and
