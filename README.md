@@ -9,7 +9,7 @@ change anything on your devices.
 | Xiaomi thermometers (LYWSD03MMC, original or custom firmware) | listens | tested live with the original firmware |
 | Renogy controller, DC-DC charger, battery, inverter (BT-1/BT-2 or built-in Bluetooth) | connects for a few seconds each minute | written from public documentation, **not tested on a real device** |
 | Renogy smart shunt | connects | experimental |
-| OBD adapter, Webasto heater and boiler | | planned, see `docs/roadmap.md` |
+| OBD adapter, Webasto heater, screen | | planned, see `docs/roadmap.md` |
 
 ## First start
 1. Power the board from any USB-C supply.

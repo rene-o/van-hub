@@ -11,13 +11,19 @@
   the minute rows; replace its Wi-Fi link with a NimBLE client. Bench-test with a fake adapter before the van.
 - The scan must go on while the adapter is connected; the adapter accepts one client, so provide an off switch for phone apps.
 
-## 2. Webasto heater and boiler
-Not started: the exact models and controls are not known yet. Needed: photos of both type plates and of each control panel
-(front, back, plug). Depending on that:
-- W-Bus (many Air Top / Thermo Top heaters, one diagnosis wire): start receive-only with a K-line transceiver.
-- Simple switch input: a relay board such as a Shelly in parallel with the panel, on/off only.
-- Newer panels with their own app or bus: check what is documented first.
+## 2. Heating (from photos of the panels, 2026-12-25)
+- **Air heater: Webasto**, panel with a display, a knob and a green power light, probably a MultiControl. Model not confirmed: photo of
+  the heater's type plate needed. If it speaks W-Bus (one diagnosis wire), start receive-only with a K-line transceiver.
+- **Boiler: Truma Boiler** (gas, panel with 50 / off / 70 degrees), not Webasto. No data connection known. Leave it alone; never switch it from the hub.
 Rule 2 in `CLAUDE.md` applies.
 
-## 3. Ideas
-Low-battery and freezing alerts to the phone; Home Assistant over MQTT if a Raspberry Pi is ever added; water tank levels.
+## 3. Hub with a screen
+Candidate: LilyGO T-Display S3 (ESP32-S3, 16 MB flash, 8 MB PSRAM, 1.9 inch 320 x 170, two buttons) instead of the Super Mini: same
+firmware plus a small battery / solar / temperature screen. Needs its own `partitions.csv` (16 MB) and board settings, first flash over USB.
+
+## 4. Tanks and inverter
+Fresh and grey water have KUS gauges: the hub could read the senders later (sender type and wiring to be checked first).
+The inverter has an on/off remote panel: make and model unknown.
+
+## 5. Ideas
+Low-battery and freezing alerts to the phone; Home Assistant over MQTT if a Raspberry Pi is ever added.
