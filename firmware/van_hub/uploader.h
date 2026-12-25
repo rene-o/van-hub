@@ -60,7 +60,8 @@ void uploadTask(void *) {
     uploadNow = false;
     lastRun = stamp();
     if (!qSegments()) continue;
-    if (ESP.getMaxAllocHeap() < 40000) { setUploadResult("skipped: low memory (largest block %u)", (unsigned)ESP.getMaxAllocHeap()); continue; }
+    size_t need = ESP.getFreePsram() > 200000 ? 16000 : 40000;  // big buffers go to PSRAM where there is some
+    if (ESP.getMaxAllocHeap() < need) { setUploadResult("skipped: low memory (largest block %u)", (unsigned)ESP.getMaxAllocHeap()); continue; }
     int sent = 0;
     uint32_t seg;
     String rows;

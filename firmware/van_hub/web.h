@@ -25,10 +25,8 @@ const $=(t,c,x)=>{let e=document.createElement(t);if(c)e.className=c;if(x!=null)
 const ago=s=>s==null?'never':s<90?s+' s ago':s<5400?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago';
 const val=(k,v)=>/_on$/.test(k)?(v[0]?'on':'off'):v[0]+' '+v[1];
 async function u(){try{let r=await fetch('/data.json');let d=await r.json(),T=[],g=document.getElementById('g');
-let live=d.devices.filter(x=>!x.stale),bm=live.find(x=>x.v.soc&&/monitor|BMS|shunt/.test(x.what))||live.find(x=>x.v.soc);
-if(bm){T.push([val('soc',bm.v.soc),'Battery']);if(bm.v.battery_a)T.push([val('',bm.v.battery_a),bm.v.battery_a[0]<0?'Discharging':'Charging'])}
-let s=live.filter(x=>x.v.solar_w);if(s.length)T.push([s.reduce((a,x)=>a+x.v.solar_w[0],0)+' W','Solar now']);
-let y=live.filter(x=>x.v.yield_wh);if(y.length)T.push([y.reduce((a,x)=>a+x.v.yield_wh[0],0)+' Wh','Solar today']);
+let live=d.devices.filter(x=>!x.stale),s=d.sum;if(s.soc!=null)T.push([s.soc+' %','Battery']);if(s.amps!=null)T.push([s.amps+' A',s.amps<0?'From battery':'Into battery']);
+if(s.solar_w!=null)T.push([s.solar_w+' W','Solar now']);if(s.solar_wh!=null)T.push([s.solar_wh+' Wh','Solar today']);
 live.filter(x=>x.kind=='thermometer'&&x.v.temp_c).forEach(x=>T.push([val('',x.v.temp_c),x.name]));
 document.getElementById('top').replaceChildren(...T.map(t=>{let c=$('div','card');c.append($('div','big',t[0]),$('div','mute',t[1]));return c}));
 g.replaceChildren(...d.devices.map(x=>{let c=$('div','card'+(x.stale?' stale':''));c.append($('b','',x.name),$('div','mute',x.what+(x.state?' · '+x.state:'')));
@@ -36,7 +34,7 @@ if(x.alarm)c.append($('div','warn','⚠ '+x.alarm));if(x.note)c.append($('div','
 c.append(v,$('div','mute','updated '+ago(x.age)+(x.rssi?' · signal '+x.rssi+' dBm':'')));return c}));
 if(!d.devices.length){let c=$('div','card');c.append($('b','','No devices yet'),$('p','','Open Devices to see what the hub can hear and add it.'));g.replaceChildren(c)}
 document.getElementById('f').textContent='Firmware '+d.fw+' · up '+Math.round(d.uptime_s/60)+' min · '+d.wifi+' · Google Sheet: '+d.upload+(d.ble?'':' · Bluetooth is OFF (safe mode after crashes)')}
-catch(e){document.getElementById('f').textContent='No connection to the hub'}}u();setInterval(u,5000)</script>)html";
+catch(e){document.getElementById('f').textContent='No connection to the hub'}}u();setInterval(u,5000);fetch('/clock?e='+Math.floor(Date.now()/1000)+'&o='+-new Date().getTimezoneOffset(),{method:'POST'})</script>)html";
 
 static const char DEVPAGE[] = R"html(<main><h2>My devices</h2><div class=card id=m></div><h2>Heard nearby</h2>
 <div class=card><form method=post action=/scan><button class=s>Search again</button> <span class=mute>Close VictronConnect and the Renogy app first: a connected device is silent.</span></form><div id=s></div></div>

@@ -5,3 +5,5 @@ __pycache__/
 *.log
 secrets/
 PASSWORDS*
+firmware/van_hub/partitions.csv
+sim/out/

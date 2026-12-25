@@ -1,4 +1,4 @@
-// Van hub: one ESP32-S3 Super Mini that reads Victron, Renogy and Xiaomi devices over Bluetooth (read only),
+// Van hub: one ESP32-S3 (Super Mini, or LilyGO T-Display S3 with a screen) that reads Victron, Renogy and Xiaomi devices over Bluetooth (read only),
 // shows them on a web page and, if wanted, logs them to a Google Sheet. Build: tools/build.sh   Rules: CLAUDE.md
 #include "base.h"
 #include "queue.h"
@@ -10,13 +10,21 @@
 #include <Update.h>
 #include <esp_mac.h>
 #include <esp_ota_ops.h>
+#include <sys/time.h>
+#include "screen.h"
 #include "console.h"
 #include "web.h"
 
 #define HOSTNAME "van-hub"
+#ifdef ARDUINO_LILYGO_T_DISPLAY_S3
+#define FW_FILE "van_hub-tdisplay.bin"
+#else
+#define FW_FILE "van_hub-supermini.bin"
+#endif
 WebServer server(80);
 char apName[24];
-static bool apOn = false, otaPending = false;
+bool apOn = false;
+static bool otaPending = false;
 static uint32_t crashCount = 0;
 
 // New firmware must first prove itself (60 s running); if it crashes or hangs before that, the board goes back
@@ -27,6 +35,7 @@ extern "C" bool verifyRollbackLater() { return true; }
 static int netNow = 0;
 static uint32_t tryAt = 0, upAt = 0, lostAt = 0;
 bool haveNet(int i) { return (i ? cfg.ssid2 : cfg.ssid).length() > 0; }
+bool setupMode() { return !haveNet(0) && !haveNet(1); }  // no network entered yet
 void apStart() {
   WiFi.mode(haveNet(0) || haveNet(1) ? WIFI_AP_STA : WIFI_AP);
   WiFi.softAP(apName, cfg.apPass.c_str());
@@ -116,13 +125,13 @@ String uploadText() {
 }
 String headJson() {
   return "{\"fw\":\"" FW_VERSION "\",\"uptime_s\":" + String(millis() / 1000) + ",\"time\":" + nowEpoch() + ",\"wifi\":\"" + jsonEsc(wifiText()) +
-         "\",\"upload\":\"" + jsonEsc(uploadText()) + "\",\"ble\":" + (bleOn ? "true" : "false");
+         "\",\"upload\":\"" + jsonEsc(uploadText()) + "\",\"ble\":" + (bleOn ? "true" : "false") + ",\"sum\":" + summaryJson();
 }
 String statusJson() {
   return headJson() + ",\"ip\":\"" + WiFi.localIP().toString() + "\",\"boot\":" + bootId + ",\"reset\":" + (int)esp_reset_reason() +
          ",\"heap\":" + ESP.getFreeHeap() + ",\"heap_min\":" + ESP.getMinFreeHeap() + ",\"heap_block\":" + ESP.getMaxAllocHeap() + ",\"psram\":" +
          ESP.getFreePsram() + ",\"slot\":\"" + esp_ota_get_running_partition()->label + "\",\"new_fw_on_trial\":" + (otaPending ? "true" : "false") +
-         ",\"queue\":" + qSegments() + ",\"fs_used\":" + LittleFS.usedBytes() + ",\"fs_total\":" + LittleFS.totalBytes() + ",\"dropped\":" + qDropped + "}";
+         ",\"queue\":" + qSegments() + ",\"fs_used\":" + LittleFS.usedBytes() + ",\"fs_total\":" + LittleFS.totalBytes() + ",\"dropped\":" + qDropped + screenJson() + "}";
 }
 
 void handleConfigGet() {
@@ -131,7 +140,7 @@ void handleConfigGet() {
     return String(label) + "<input name=" + name + " value='" + esc(v) + "' " + more + ">";
   };
   const char *pwf = "type=password autocomplete=new-password placeholder='blank = keep'";
-  sendPage("<main><form class=card method=post action=/config>" + in("Title of this page", "title", cfg.title, "maxlength=40") + "<h2>Wi-Fi (2.4 GHz)</h2>" +
+  sendPage("<main><form class=card method=post action=/config>" + in("Title of this page", "title", cfg.title, "maxlength=40") + in("Your name, for the greeting on the screen", "owner", cfg.owner, "maxlength=24") + "<h2>Wi-Fi (2.4 GHz)</h2>" +
            in("Network", "ssid", cfg.ssid, "maxlength=32") + in("Password", "pass", "", pwf) + in("Backup network, e.g. a phone hotspot", "ssid2", cfg.ssid2, "maxlength=32") +
            in("Backup password", "pass2", "", pwf) + "<h2>Google Sheet (optional)</h2>" + in("Apps Script web app address", "gsurl", cfg.gsUrl) +
            in("Token", "gstok", "", pwf) + in("One row per device every … minutes", "logmin", String(cfg.logMin), "type=number min=1 max=60") +
@@ -145,6 +154,7 @@ void handleConfigPost() {
   auto keep = [](const char *n, String &v) { if (server.arg(n).length()) v = server.arg(n); };
   auto num = [](const char *n, uint16_t &v, int lo, int hi) { int x = server.arg(n).toInt(); if (x >= lo && x <= hi) v = x; };
   keep("title", cfg.title);
+  if (server.hasArg("owner")) { cfg.owner = server.arg("owner"); cfg.owner.trim(); }
   if (server.hasArg("ssid")) cfg.ssid = server.arg("ssid");
   if (server.hasArg("ssid2")) cfg.ssid2 = server.arg("ssid2");
   if (server.hasArg("gsurl")) { cfg.gsUrl = server.arg("gsurl"); cfg.gsUrl.trim(); }
@@ -187,6 +197,20 @@ void setupWeb() {
     server.send(ok ? 200 : 404, "text/plain", ok ? "removed" : "no such device");
   });
   server.on("/scan", HTTP_POST, [] { if (authPost()) { scanWanted = true; redirect("/devices"); } });
+  server.on("/screen.bmp", [] { if (auth()) screenShot(server); });
+  server.on("/clock", HTTP_POST, [] {  // the phone tells the time (when there is no internet) and the time zone
+    if (!authPost()) return;
+    long e = server.arg("e").toInt(), o = server.arg("o").toInt();
+    if (!nowEpoch() && e > 1700000000) { timeval t = {(time_t)e, 0}; settimeofday(&t, nullptr); logMsg("clock: set by the phone"); }
+    if (server.arg("o").length() && o >= -720 && o <= 840 && o != cfg.tzMin) {
+      cfg.tzMin = o;
+      prefs.begin("cfg", false);
+      prefs.putShort("tz", o);
+      prefs.end();
+      logMsg("clock: time zone %+ld min", o);
+    }
+    server.send(204);
+  });
   server.on("/config", HTTP_GET, handleConfigGet);
   server.on("/config", HTTP_POST, handleConfigPost);
   server.on("/upload-now", HTTP_POST, [] { if (authPost()) { uploadNow = true; redirect("/"); } });
@@ -198,7 +222,7 @@ void setupWeb() {
   });
   server.on("/update", HTTP_GET, [] {
     if (auth()) sendPage("<main><form class=card method=post action=/update enctype=multipart/form-data><p>Running firmware " FW_VERSION
-                         ". Choose <code>van_hub.ino.bin</code>.</p><input type=file name=fw accept=.bin required><button>Update</button>"
+                         ". Choose <code>" FW_FILE "</code>, the file for this board.</p><input type=file name=fw accept=.bin required><button>Update</button>"
                          "<p class=mute>Settings and devices stay. If the new firmware fails in its first minute, the old one comes back by itself.</p></form></main>");
   });
   static bool upOk = false;
@@ -220,14 +244,17 @@ void setupWeb() {
         allowed = server.authenticate("admin", cfg.adminPass.c_str()) && sameOrigin();
         if (!allowed) return;
         logMsg("web update: started");
-        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) { allowed = false; logMsg("web update: %s", Update.errorString()); }
+        screenProgress(0);
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) { allowed = false; screenProgress(-1); logMsg("web update: %s", Update.errorString()); }
       } else if (!allowed) return;
       else if (up.status == UPLOAD_FILE_WRITE) {
-        if (Update.write(up.buf, up.currentSize) != up.currentSize) { allowed = false; logMsg("web update: %s", Update.errorString()); Update.abort(); }
+        if (Update.write(up.buf, up.currentSize) != up.currentSize) { allowed = false; screenProgress(-1); logMsg("web update: %s", Update.errorString()); Update.abort(); }
+        else if (server.clientContentLength() > 0) screenProgress(min<uint32_t>(100, 100ULL * up.totalSize / server.clientContentLength()));
       } else if (up.status == UPLOAD_FILE_END) {
         upOk = Update.end(true);
+        screenProgress(upOk ? 100 : -1);
         logMsg("web update: %s, %u bytes", upOk ? "ok" : Update.errorString(), up.totalSize);
-      } else if (up.status == UPLOAD_FILE_ABORTED) { Update.abort(); logMsg("web update: aborted"); }
+      } else if (up.status == UPLOAD_FILE_ABORTED) { Update.abort(); screenProgress(-1); logMsg("web update: aborted"); }
     });
   server.onNotFound([] { server.send(404, "text/plain", "not found"); });
   server.begin();
@@ -235,6 +262,7 @@ void setupWeb() {
 
 void setup() {
   Serial.begin(115200);
+  if (psramFound()) heap_caps_malloc_extmem_enable(1024);  // keep the scarce internal memory for Wi-Fi, Bluetooth and HTTPS
   logMux = xSemaphoreCreateMutex();
   stMux = xSemaphoreCreateMutex();
   cfgLoad();
@@ -276,11 +304,13 @@ void setup() {
   ArduinoOTA.setPassword(cfg.adminPass.c_str());
   ArduinoOTA.setMdnsEnabled(false);  // mDNS already runs; announce the port ourselves
   MDNS.enableArduino(3232, true);
-  ArduinoOTA.onStart([] { logMsg("ota: update started"); });
+  ArduinoOTA.onStart([] { logMsg("ota: update started"); screenProgress(0); });
+  ArduinoOTA.onProgress([](unsigned a, unsigned n) { if (n) screenProgress(100ULL * a / n); });
   ArduinoOTA.onEnd([] { logMsg("ota: update done, restarting"); });
-  ArduinoOTA.onError([](ota_error_t e) { logMsg("ota: error %d", (int)e); });
+  ArduinoOTA.onError([](ota_error_t e) { logMsg("ota: error %d", (int)e); screenProgress(-1); });
   ArduinoOTA.begin();
   selfTest();
+  screenBegin();
   if (crashCount <= 5) xTaskCreatePinnedToCore(bleTask, "ble", 10240, nullptr, 2, nullptr, 1);
   else logMsg("safe mode: %lu crashes in a row, Bluetooth off until a normal restart", (unsigned long)crashCount);
   xTaskCreatePinnedToCore(uploadTask, "upload", 10240, nullptr, 1, nullptr, 1);
@@ -291,6 +321,7 @@ void loop() {
   server.handleClient();
   ArduinoOTA.handle();
   consoleLoop();
+  histLoop();
   if (otaPending && millis() > 60000) {
     otaPending = false;
     esp_ota_mark_app_valid_cancel_rollback();

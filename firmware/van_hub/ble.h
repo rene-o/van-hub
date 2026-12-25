@@ -369,6 +369,94 @@ void bleTask(void *) {
   }
 }
 
+// ---------- one summary of the whole van, for the screen and the top of the web page ----------
+struct Summary {
+  float soc = NAN, amps = NAN, volts = NAN, leftAh = NAN, hoursLeft = NAN, solarW = NAN, solarWh = NAN;
+  int ndev = 0, nlost = 0, heard = 0;
+  char alarm[72] = "";
+};
+static float addTo(float sum, float v) { return isnan(v) ? sum : isnan(sum) ? v : sum + v; }
+Summary summarize() {
+  Summary s;
+  int best = 0;  // battery source: 3 = shunt / battery monitor / BMS, 2 = Renogy batteries added up, 1 = inverter's estimate
+  float cap = 0, left = 0;
+  char low[72] = "";
+  DEV_LOCK();
+  for (auto &d : devs) {
+    if (!d.used) continue;
+    s.ndev++;
+    if (!d.okMs || passed(d.okMs, staleAfterMs(d))) { s.nlost++; continue; }
+    const Vals &v = d.vals;
+    if (v.alarm[0] && !s.alarm[0]) snprintf(s.alarm, sizeof s.alarm, "%s: %s", d.name, v.alarm);
+    s.solarW = addTo(s.solarW, v.get("solar_w"));
+    s.solarWh = addTo(s.solarWh, v.get("yield_wh"));
+    if (d.kind == K_THERMO && v.get("temp_c") < 2 && !low[0]) snprintf(low, sizeof low, "Cold: %s %.0f \xC2\xB0" "C", d.name, v.get("temp_c"));
+    float soc = v.get("soc");
+    if (isnan(soc)) continue;
+    int rank = d.kind == K_REN_BATT ? 2 : d.kind == K_VICTRON && d.vtype == 0x0C ? 1 : 3;
+    if (rank < best || (rank == best && rank != 2)) continue;
+    if (rank > best) { s.amps = s.volts = s.leftAh = s.hoursLeft = NAN; cap = left = 0; best = rank; }
+    if (rank == 2) {  // several batteries side by side count as one
+      cap += v.get("capacity_ah");
+      left += v.get("left_ah");
+      s.soc = cap > 0 ? 100 * left / cap : soc;
+      s.leftAh = left;
+      s.amps = addTo(s.amps, v.get("battery_a"));
+    } else {
+      s.soc = soc;
+      s.amps = v.get("battery_a");
+      s.hoursLeft = v.get("time_left_h");
+      float used = v.get("used_ah");
+      if (used > 2 && soc < 95) s.leftAh = used * soc / (100 - soc);  // follows from what was used and what is left in %
+    }
+    s.volts = v.get("battery_v");
+  }
+  for (auto &x : seen) if (x.ms && x.kind != K_OTHER && !passed(x.ms, 300000)) s.heard++;
+  DEV_UNLOCK();
+  if (isnan(s.hoursLeft) && s.amps < -0.2f && s.leftAh > 0) s.hoursLeft = s.leftAh / -s.amps;
+  if (!s.alarm[0] && s.soc < 20) snprintf(s.alarm, sizeof s.alarm, "Battery low: %.0f %%", s.soc);
+  if (!s.alarm[0]) strlcpy(s.alarm, low, sizeof s.alarm);
+  return s;
+}
+String summaryJson() {
+  Summary s = summarize();
+  auto n = [](float v, int dec) { return isnan(v) ? String("null") : String(v, (unsigned)dec); };
+  return "{\"soc\":" + n(s.soc, 1) + ",\"amps\":" + n(s.amps, 2) + ",\"volts\":" + n(s.volts, 2) + ",\"left_ah\":" + n(s.leftAh, 0) + ",\"hours_left\":" +
+         n(s.hoursLeft, 1) + ",\"solar_w\":" + n(s.solarW, 0) + ",\"solar_wh\":" + n(s.solarWh, 0) + ",\"alarm\":\"" + jsonEsc(s.alarm) + "\"}";
+}
+
+// Battery % per quarter of an hour for the last day; kept over a restart
+static int8_t hist[96];
+static uint32_t histSlot = 0;
+void histLoop() {
+  static uint32_t last = 0, saved = 0;
+  if (last && !passed(last, 5000)) return;
+  if (!last) {
+    memset(hist, -1, sizeof hist);
+    prefs.begin("hist", false);
+    if (prefs.getBytesLength("h") == sizeof hist) { prefs.getBytes("h", hist, sizeof hist); histSlot = prefs.getUInt("s", 0); }
+    prefs.end();
+  }
+  last = stamp();
+  uint32_t slot = nowEpoch() / 900;
+  if (!slot) return;
+  if (slot != histSlot) {
+    uint32_t n = slot > histSlot ? slot - histSlot : 96;
+    if (n >= 96) memset(hist, -1, sizeof hist);
+    else { memmove(hist, hist + n, 96 - n); memset(hist + 96 - n, -1, n); }
+    histSlot = slot;
+  }
+  float soc = summarize().soc;
+  if (!isnan(soc)) hist[95] = (int8_t)lroundf(soc);
+  if ((!saved || passed(saved, 3600000)) && hist[95] >= 0) {
+    saved = stamp();
+    prefs.begin("hist", false);
+    prefs.putBytes("h", hist, sizeof hist);
+    prefs.putUInt("s", histSlot);
+    prefs.end();
+  }
+}
+
 // ---------- JSON for the web page ----------
 String devicesJson() {
   String j = "[";

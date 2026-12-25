@@ -1,4 +1,5 @@
 #pragma once
+#include <nvs_flash.h>
 // USB serial console (115200 baud): everything the web page can do, from a computer. Type "help".
 String statusJson();
 void consolePrintPasswords() {
@@ -18,7 +19,8 @@ void consoleCmd(String l) {
     Serial.println("status | devices | seen | scan | selftest | log | pw | reboot | factory yes\n"
                    "add <type> <address> <key or -> <modbus id or -> <name>   types: victron thermometer renogy-controller renogy-dcdc renogy-battery renogy-inverter renogy-shunt\n"
                    "del <number>\n"
-                   "title <name> | ssid <name> | pass <pw> | ssid2 <name> | pass2 <pw> | url <apps script url> | token <t> | logmin <1-60> | upmin <1-120> | pollsec <20-3600>, then: save");
+                   "title <name> | owner <name> | ssid <name> | pass <pw> | ssid2 <name> | pass2 <pw> | url <apps script url> | token <t> | logmin <1-60> | upmin <1-120> | pollsec <20-3600>, then: save");
+    Serial.println(SCREEN_HELP);
     return;
   }
   if (c == "status" || c == "show") { Serial.println(statusJson()); return; }
@@ -38,7 +40,8 @@ void consoleCmd(String l) {
     return;
   }
   if (c == "factory" && a == "yes") {  // settings, passwords, devices and queued rows
-    for (const char *n : {"cfg", "dev", "sys"}) { prefs.begin(n, false); prefs.clear(); prefs.end(); }
+    nvs_flash_deinit();
+    nvs_flash_erase();  // really erases keys and passwords, not only marks them as deleted
     LittleFS.format();
     Serial.println("factory reset done, restarting");
     delay(300);
@@ -46,7 +49,9 @@ void consoleCmd(String l) {
   }
   int n = a.toInt();
   bool ok = true;
+  if (screenCommand(c, a)) { Serial.println("ok"); return; }
   if (c == "title") cfg.title = a;
+  else if (c == "owner") cfg.owner = a;
   else if (c == "ssid") cfg.ssid = a;
   else if (c == "pass") cfg.pass = a;
   else if (c == "ssid2") cfg.ssid2 = a;

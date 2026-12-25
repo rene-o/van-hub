@@ -18,8 +18,9 @@
 Rule 2 in `CLAUDE.md` applies.
 
 ## 3. Hub with a screen
-Candidate: LilyGO T-Display S3 (ESP32-S3, 16 MB flash, 8 MB PSRAM, 1.9 inch 320 x 170, two buttons) instead of the Super Mini: same
-firmware plus a small battery / solar / temperature screen. Needs its own `partitions.csv` (16 MB) and board settings, first flash over USB.
+Built (0.2.0) for the LilyGO T-Display S3. Open: a 3D-printed case. LilyGO publishes the board's measurements (STP/DWG) in its T-Display-S3
+repository. Plastic only (metal blocks Bluetooth); openings for the glass, both buttons, USB-C and some air. The van in the picture is white:
+`VAN_COLOUR` in `assets/make_art.py`.
 
 ## 4. Tanks and inverter
 Fresh and grey water have KUS gauges: the hub could read the senders later (sender type and wiring to be checked first).

@@ -5,7 +5,7 @@
 #include <time.h>
 #include <esp_random.h>
 
-#define FW_VERSION "0.1.2"
+#define FW_VERSION "0.2.1"
 
 // ---------- timers ----------
 // stamp(): now, never 0 (0 means "never"). passed(): signed, so a stamp made a moment later by another task is not "49 days ago".
@@ -51,8 +51,9 @@ String logDump() {
 
 // ---------- config (NVS) ----------
 struct Cfg {
-  String title, ssid, pass, ssid2, pass2, gsUrl, gsToken, adminPass, apPass;
+  String title, owner, ssid, pass, ssid2, pass2, gsUrl, gsToken, adminPass, apPass;
   uint16_t uploadMin, logMin, pollSec;
+  int16_t tzMin;  // minutes ahead of UTC, taken from the phone that opens the web page
 } cfg;
 static Preferences prefs;
 uint32_t bootId = 0;
@@ -61,6 +62,8 @@ char rowPrefix[10];  // random per boot, so row IDs stay unique even after a fac
 void cfgLoad() {
   prefs.begin("cfg", false);  // read-write: creates the namespace on a new board
   cfg.title = prefs.getString("title", "Van hub");
+  cfg.owner = prefs.getString("owner", "");
+  cfg.tzMin = prefs.getShort("tz", 0);
   cfg.ssid = prefs.getString("ssid", "");
   cfg.pass = prefs.getString("pass", "");
   cfg.ssid2 = prefs.getString("ssid2", "");
@@ -82,6 +85,8 @@ void cfgLoad() {
 void cfgSave() {
   prefs.begin("cfg", false);
   prefs.putString("title", cfg.title);
+  prefs.putString("owner", cfg.owner);
+  prefs.putShort("tz", cfg.tzMin);
   prefs.putString("ssid", cfg.ssid);
   prefs.putString("pass", cfg.pass);
   prefs.putString("ssid2", cfg.ssid2);
