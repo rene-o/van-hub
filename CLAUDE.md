@@ -18,6 +18,7 @@ explain in plain words, one step at a time, and say whether something works rath
 | `queue.h`, `uploader.h`, `certs.h`, `apps-script/Code.gs` | offline queue → Google Sheet |
 | `tests/` | decoder tests on a computer, `tests/run.sh` |
 | `docs/roadmap.md` | what is next: OBD, Webasto. Read before starting either |
+| `docs/boiler.md` | Truma boiler status display: measurements, wiring plan, limits |
 
 ## Boards
 `tdisplay` = LilyGO T-Display S3 (screen, 16 MB). `supermini` = ESP32-S3 Super Mini (no screen, 4 MB). Every tool takes the board name first.
