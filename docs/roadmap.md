@@ -14,7 +14,10 @@
 ## 2. Heating (from photos of the panels, 2026-12-25)
 - **Air heater: Webasto**, panel with a display, a knob and a green power light, probably a MultiControl. Model not confirmed: photo of
   the heater's type plate needed. If it speaks W-Bus (one diagnosis wire), start receive-only with a K-line transceiver.
-- **Boiler: Truma Boiler** (gas, panel with 50 / off / 70 degrees), not Webasto. No data connection known. Leave it alone; never switch it from the hub.
+- **Boiler: Truma Boiler** (gas, panel with 50 / off / 70 degrees), not Webasto. No data connection known. Never switch it on from the hub.
+  Truma's manual (B 10 / B 14) forbids feeding it through a timer or anything that switches its supply regularly: off and on again resets the
+  over-temperature lock. It also must not run empty, with the flue cover fitted, or while refuelling, which nobody can check from a distance.
+  Reading its state (off / 50 / 70 / fault lamp) through optocouplers is being looked at; the panel's plug has to be measured first.
 Rule 2 in `CLAUDE.md` applies.
 
 ## 3. Hub with a screen
