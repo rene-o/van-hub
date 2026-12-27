@@ -17,7 +17,19 @@
 - **Boiler: Truma Boiler** (gas, panel with 50 / off / 70 degrees), not Webasto. No data connection known. Never switch it on from the hub.
   Truma's manual (B 10 / B 14) forbids feeding it through a timer or anything that switches its supply regularly: off and on again resets the
   over-temperature lock. It also must not run empty, with the flue cover fitted, or while refuelling, which nobody can check from a distance.
-  Reading its state (off / 50 / 70 / fault lamp) through optocouplers is being looked at; the panel's plug has to be measured first.
+  **Panel plug, measured 2026-12-27 against battery minus** (volts):
+
+  | Wire | Off | 50 | 70 | 70 + red lamp | Meaning |
+  |---|---|---|---|---|---|
+  | grey | 13.14 | - | 13.04 | 13.13 | 12 V feed from the boiler, always live |
+  | yellow | 0.07 | 13.02 | 12.68 | 12.85 | boiler on |
+  | green | 0.07 | 10.28 | 12.47 | 12.55 | temperature choice (how it is driven at 50 is not known yet) |
+  | brown | 0.07 | 0 | 0 | 12.80 | red fault lamp, driven by the boiler |
+  | white | 0.07 | -0.05 | 0.05 | 0 | ground |
+
+  Plan: read yellow (on) and brown (fault) only, with high-value resistor dividers or optocouplers; never feed anything into these wires and do not take
+  power from grey (Truma allows no other consumer on that line). No automatic off through the yellow wire either: when the hub loses power or restarts,
+  the boiler would light again by itself.
 Rule 2 in `CLAUDE.md` applies.
 
 ## 3. Hub with a screen
